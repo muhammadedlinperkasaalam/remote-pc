@@ -1,6 +1,0 @@
-cd agent
-npm install
-set AGENT_TOKEN=addinta2013
-node server.js
-
-PC 5 : 00:E0:4C:3A:2F:C3

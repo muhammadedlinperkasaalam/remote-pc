@@ -1,6 +1,0 @@
-set DASH_PASSWORD=addinta2013
-set PC_MAC=BC:EE:7B:76:4C:33
-set PC_BROADCAST=192.168.1.255
-set AGENT_URL=http://192.168.100.120:3002
-set AGENT_TOKEN=addinta2013
-node server.js
