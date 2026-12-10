@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote PC</title>
+<style>
+  :root {
+    --bg: #e9eee8; --card: #f8faf6; --ink: #1b2a26; --muted: #5d6f69;
+    --accent: #0f5c55; --danger: #a8321f; --line: #cdd8d1; --on: #2e9e5b; --off: #8a958f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111917; --card: #1a2522; --ink: #e5eee9; --muted: #92a39c;
+            --accent: #4fc2b5; --danger: #ef7a65; --line: #2c3b36; --on: #4cc47f; --off: #6c7a74; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; padding: 20px 16px; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { width: 100%; max-width: 460px; margin: 0 auto; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  input, button { font: inherit; border-radius: 8px; }
+  input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
+  label small { display: block; margin-top: 2px; }
+  button { padding: 9px 14px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  .danger { color: var(--danger); border-color: var(--danger); }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .pc { margin-bottom: 12px; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head strong { display: block; }
+  .head small { color: var(--muted); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--off); flex: none; }
+  .dot.on { background: var(--on); box-shadow: 0 0 0 4px color-mix(in srgb, var(--on) 25%, transparent); }
+  .dot.wait { background: #d89a1d; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .dot.wait { animation: none; } }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .actions button { flex: 1; }
+  .meta { margin-top: 10px; display: flex; gap: 14px; }
+  .link { border: 0; padding: 0; font-size: .85rem; color: var(--muted); text-decoration: underline; }
+  #msg { min-height: 1.5em; font-size: .9rem; color: var(--muted); margin: 4px 2px 8px; }
+  .err { color: var(--danger) !important; }
+  .empty { color: var(--muted); text-align: center; padding: 28px 12px; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink);
+           width: min(420px, calc(100vw - 32px)); padding: 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .row2 { display: grid; grid-template-columns: 1fr 100px; gap: 10px; }
+  .formbtn { display: flex; gap: 8px; margin-top: 18px; }
+  .formbtn button { flex: 1; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="login" class="box" style="margin-top:12vh">
+    <h1>Masuk ke Remote PC</h1>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <button class="primary" id="btnLogin" style="width:100%;margin-top:14px">Masuk</button>
+    <p id="loginMsg" class="err" style="font-size:.9rem"></p>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="bar">
+      <h1>Remote PC</h1>
+      <button class="primary" id="btnAdd">Tambah komputer</button>
+    </div>
+    <p id="msg" role="status"></p>
+    <div id="list"></div>
+    <button class="link" id="btnLogout">Keluar</button>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form id="form">
+    <h1 id="dlgTitle">Tambah komputer</h1>
+    <label for="fName">Nama</label>
+    <input id="fName" maxlength="40" placeholder="PC Kantor" required>
+    <div class="row2">
+      <div><label for="fHost">IP atau hostname</label><input id="fHost" placeholder="192.168.1.10" required></div>
+      <div><label for="fPort">Port agent</label><input id="fPort" type="number" min="1" max="65535" value="3000"></div>
+    </div>
+    <label for="fToken">Token agent
+      <small id="tokenHint">Sama dengan AGENT_TOKEN di PC tersebut.</small></label>
+    <input id="fToken" type="password" autocomplete="off">
+    <label for="fMac">MAC address
+      <small>Untuk menyalakan PC. Cek dengan ipconfig /all (Windows).</small></label>
+    <input id="fMac" placeholder="AA:BB:CC:DD:EE:FF" required>
+    <label for="fBc">Alamat broadcast (opsional)
+      <small>Kosongkan agar dihitung otomatis dari IP.</small></label>
+    <input id="fBc" placeholder="192.168.1.255">
+    <p id="formErr" class="err" style="font-size:.9rem"></p>
+    <div class="formbtn">
+      <button type="button" id="btnCancelForm">Batal</button>
+      <button type="submit" class="primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const WAIT_MS = 150000; // batas menunggu PC menyala/mati
+let token = localStorage.getItem('rpc_token');
+let pcs = [], status = {}, pending = {}, editingId = null;
+
+function h(tag, props = {}, ...kids) {
+  const el = Object.assign(document.createElement(tag), props);
+  kids.flat().forEach((k) => el.append(k));
+  return el;
+}
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch('/api/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { logout(); throw new Error(data.error || 'Sesi berakhir'); }
+  if (!r.ok) throw new Error(data.error || 'Terjadi kesalahan');
+  return data;
+}
+
+const msg = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
+const fmtUptime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} jam ${m} menit` : `${m} menit`; };
+
+function card(pc) {
+  const st = status[pc.id];
+  const online = st ? st.online : null;
+  const p = pending[pc.id];
+  const waiting = p && Date.now() - p.since < WAIT_MS;
+
+  let text = online === null ? 'Memeriksa…' : online ? 'Menyala' : 'Mati';
+  if (waiting) text = p.type === 'wake' ? 'Menunggu PC menyala…' : 'Menunggu PC mati…';
+  const sub = online && st.uptime != null && !waiting ? ` · aktif ${fmtUptime(st.uptime)}` : '';
+
+  const actions = h('div', { className: 'actions' });
+  if (online) {
+    actions.append(
+      h('button', { className: 'danger', textContent: 'Matikan', onclick: () => act(pc, 'shutdown', `Matikan ${pc.name} sekarang?`, 'down') }),
+      h('button', { className: 'danger', textContent: 'Restart', onclick: () => act(pc, 'restart', `Restart ${pc.name} sekarang?`, 'down') }),
+      h('button', { textContent: 'Batalkan', onclick: () => { delete pending[pc.id]; act(pc, 'cancel'); } }),
+    );
+  } else {
+    actions.append(h('button', { className: 'primary', textContent: 'Nyalakan', disabled: online === null, onclick: () => act(pc, 'wake', null, 'wake') }));
+  }
+
+  return h('div', { className: 'box pc' },
+    h('div', { className: 'head' },
+      h('span', { className: 'dot' + (waiting ? ' wait' : online ? ' on' : '') }),
+      h('div', {}, h('strong', { textContent: pc.name }), h('small', { textContent: `${pc.host} · ${text}${sub}` }))),
+    actions,
+    h('div', { className: 'meta' },
+      h('button', { className: 'link', textContent: 'Ubah', onclick: () => openForm(pc) }),
+      h('button', { className: 'link', textContent: 'Hapus', onclick: () => removePc(pc) })));
+}
+
+function render() {
+  const list = $('list');
+  list.replaceChildren(...(pcs.length
+    ? pcs.map(card)
+    : [h('div', { className: 'box empty', textContent: 'Belum ada komputer. Tekan "Tambah komputer" untuk memulai.' })]));
+}
+
+async function loadPcs() { pcs = await api('pcs'); render(); }
+
+async function poll() {
+  if (!token || $('panel').hidden) return;
+  try {
+    status = await api('status');
+    for (const id of Object.keys(pending)) {
+      const p = pending[id], on = status[id] && status[id].online;
+      if ((p.type === 'wake' && on) || (p.type === 'down' && !on)) delete pending[id];
+    }
+    render();
+  } catch { /* login ulang ditangani di api() */ }
+}
+setInterval(poll, 5000);
+
+async function act(pc, action, confirmText, next) {
+  if (confirmText && !confirm(confirmText)) return;
+  try {
+    const r = await api(`pcs/${pc.id}/${action}`, 'POST');
+    msg(r.message || 'Berhasil');
+    if (next) { pending[pc.id] = { type: next, since: Date.now() }; render(); }
+  } catch (e) { msg(e.message, true); }
+}
+
+// ---------- form tambah / ubah ----------
+function openForm(pc) {
+  editingId = pc ? pc.id : null;
+  $('dlgTitle').textContent = pc ? 'Ubah komputer' : 'Tambah komputer';
+  $('fName').value = pc ? pc.name : '';
+  $('fHost').value = pc ? pc.host : '';
+  $('fPort').value = pc ? pc.port : 3000;
+  $('fToken').value = '';
+  $('fToken').required = !pc;
+  $('tokenHint').textContent = pc ? 'Kosongkan jika token tidak diganti.' : 'Sama dengan AGENT_TOKEN di PC tersebut.';
+  $('fMac').value = pc ? pc.mac : '';
+  $('fBc').value = pc ? pc.broadcast : '';
+  $('formErr').textContent = '';
+  $('dlg').showModal();
+}
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { name: $('fName').value, host: $('fHost').value, port: $('fPort').value,
+                 token: $('fToken').value, mac: $('fMac').value, broadcast: $('fBc').value };
+  try {
+    await (editingId ? api('pcs/' + editingId, 'PUT', body) : api('pcs', 'POST', body));
+    $('dlg').close();
+    msg(editingId ? 'Perubahan disimpan' : 'Komputer ditambahkan');
+    await loadPcs(); poll();
+  } catch (err) { $('formErr').textContent = err.message; }
+});
+
+async function removePc(pc) {
+  if (!confirm(`Hapus ${pc.name} dari dashboard? PC-nya sendiri tidak terpengaruh.`)) return;
+  try { await api('pcs/' + pc.id, 'DELETE'); delete status[pc.id]; msg('Komputer dihapus'); await loadPcs(); }
+  catch (e) { msg(e.message, true); }
+}
+
+$('btnAdd').onclick = () => openForm(null);
+$('btnCancelForm').onclick = () => $('dlg').close();
+
+// ---------- login ----------
+function show(loggedIn) {
+  $('login').hidden = loggedIn;
+  $('panel').hidden = !loggedIn;
+  if (loggedIn) loadPcs().then(poll).catch(() => {});
+}
+async function login() {
+  $('loginMsg').textContent = '';
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify({ password: $('pw').value }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    token = data.token; localStorage.setItem('rpc_token', token);
+    $('pw').value = ''; show(true);
+  } catch (e) { $('loginMsg').textContent = e.message; }
+}
+function logout() { token = null; localStorage.removeItem('rpc_token'); pcs = []; status = {}; show(false); }
+
+$('btnLogin').onclick = login;
+$('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+$('btnLogout').onclick = logout;
+show(!!token);
+</script>
+</body>
+</html>
